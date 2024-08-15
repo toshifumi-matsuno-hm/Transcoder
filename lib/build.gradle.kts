@@ -1,12 +1,15 @@
+import io.deepmedia.tools.deployer.model.Secret
+import org.gradle.api.publish.maven.internal.publication.MavenPublicationInternal
+
 plugins {
     id("com.android.library")
     kotlin("android")
-    id("io.deepmedia.tools.deployer") version "0.14.0-alpha1"
+    id("io.deepmedia.tools.deployer")
     id("org.jetbrains.dokka") version "1.9.20"
 }
 
 android {
-    namespace = "com.otaliastudios.transcoder"
+    namespace = "io.deepmedia.transcoder"
     compileSdk = 34
     defaultConfig {
         minSdk = 21
@@ -26,7 +29,7 @@ kotlin {
 
 dependencies {
     api("com.otaliastudios.opengl:egloo:0.6.1")
-    api("androidx.annotation:annotation:1.8.1")
+    api("androidx.annotation:annotation:1.8.2")
 
     androidTestImplementation("androidx.test:runner:1.6.1")
     androidTestImplementation("androidx.test:rules:1.6.1")
@@ -42,9 +45,13 @@ val javadocs = tasks.register<Jar>("dokkaJavadocJar") {
     archiveClassifier.set("javadoc")
 }
 
-deployer {
-    verbose = true
+// Ugly workaround because the snapshot publication has different version and maven-publish
+// is then unable to determine the right coordinates for lib-legacy dependency on this project
+publishing.publications.withType<MavenPublicationInternal>().configureEach {
+    isAlias = name != "localReleaseComponent"
+}
 
+deployer {
     content {
         component {
             fromSoftwareComponent("release")
@@ -54,15 +61,14 @@ deployer {
     }
 
     projectInfo {
-        groupId = "com.otaliastudios"
-        artifactId = "transcoder"
-        release.version = "0.10.5"
-        release.tag = "v0.10.5"
+        groupId = "io.deepmedia.community"
+        artifactId = "transcoder-android"
+        release.version = "0.11.0" // change :lib-legacy and README
         description = "Accelerated video compression and transcoding on Android using MediaCodec APIs (no FFMPEG/LGPL licensing issues). Supports cropping to any dimension, concatenation, audio processing and much more."
-        url = "https://github.com/deepmedia/Transcoder"
+        url = "https://opensource.deepmedia.io/transcoder"
         scm.fromGithub("deepmedia", "Transcoder")
         license(apache2)
-        developer("natario1", "mattia@deepmedia.io", "DeepMedia", "https://deepmedia.io")
+        developer("Mattia Iavarone", "mattia@deepmedia.io", "DeepMedia", "https://deepmedia.io")
     }
 
     signing {
@@ -73,6 +79,10 @@ deployer {
     // use "deployLocal" to deploy to local maven repository
     localSpec {
         directory.set(rootProject.layout.buildDirectory.get().dir("inspect"))
+        signing {
+            key = absent()
+            password = absent()
+        }
     }
 
     // use "deployNexus" to deploy to OSSRH / maven central
